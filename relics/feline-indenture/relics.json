@@ -1,0 +1,12 @@
+{
+  "add": [
+    {
+      "key": "feline_indenture",
+      "name": "Feline Indenture",
+      "text": "After every Duel you win, flip a coin on 50% of the Coins you had going into the Duel (rounded down). Heads: gain that many Coins. Tails: lose that many Coins.",
+      "price": 80,
+      "art": "feline_indenture.png",
+      "effect": "mod_lua"
+    }
+  ]
+}

@@ -1,0 +1,304 @@
+/* Card Trader modal styles — scoped under .ct-dialog */
+dialog.ct-dialog:modal {
+  overscroll-behavior: contain;
+  width: min(94vw, 920px);
+  max-height: min(90vh, 760px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #bcdff6;
+  border-radius: 14px;
+  background: #0d1c2c;
+  color: #edf5fc;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+dialog.ct-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.ct-dialog::backdrop {
+  background: rgba(3, 10, 18, 0.82);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.ct-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(188, 223, 246, 0.22);
+  background: #13283d;
+}
+
+.ct-head h1 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #bcdff6;
+}
+
+.ct-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.ct-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(188, 223, 246, 0.12);
+  border: 1px solid rgba(188, 223, 246, 0.28);
+  font-weight: 600;
+}
+
+.ct-pill-gold {
+  color: #ffd86b;
+  border-color: rgba(255, 216, 107, 0.45);
+  background: rgba(255, 216, 107, 0.12);
+}
+
+.ct-close {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(188, 223, 246, 0.45);
+  background: transparent;
+  color: #edf5fc;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ct-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid rgba(188, 223, 246, 0.16);
+  background: #102234;
+}
+
+.ct-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 180px;
+}
+
+.ct-search-wrap label {
+  font-size: 0.85rem;
+  color: #b7d0e4;
+}
+
+.ct-search-wrap input,
+.ct-sort {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(188, 223, 246, 0.35);
+  background: #08131f;
+  color: #edf5fc;
+  font-size: 0.9rem;
+}
+
+.ct-search-wrap input {
+  flex: 1;
+  min-width: 120px;
+}
+
+.ct-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ct-tab {
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(188, 223, 246, 0.28);
+  background: rgba(188, 223, 246, 0.08);
+  color: #d6e7f5;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ct-tab[aria-pressed="true"] {
+  background: #bcdff6;
+  color: #0b1928;
+  border-color: #bcdff6;
+}
+
+.ct-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 14px 18px;
+}
+
+.ct-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+}
+
+.ct-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 2px solid rgba(188, 223, 246, 0.22);
+  background: #13283d;
+  color: #edf5fc;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.12s ease;
+}
+
+.ct-card:hover:not(:disabled) {
+  border-color: #bcdff6;
+  transform: translateY(-2px);
+}
+
+.ct-card[aria-pressed="true"] {
+  border-color: #ffd86b;
+  background: #233420;
+  box-shadow: 0 0 0 2px rgba(255, 216, 107, 0.35);
+}
+
+.ct-card:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ct-card img {
+  width: 100%;
+  aspect-ratio: 59 / 86;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #08131f;
+}
+
+.ct-price {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(10, 18, 28, 0.92);
+  border: 1px solid #ffd86b;
+  color: #ffd86b;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.ct-card-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ct-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.ct-tag {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  background: rgba(188, 223, 246, 0.16);
+  color: #bcdff6;
+}
+
+.ct-tag-deck {
+  background: rgba(255, 169, 77, 0.22);
+  color: #ffbe73;
+}
+
+.ct-tag-warn {
+  background: rgba(255, 107, 107, 0.22);
+  color: #ff9c9c;
+}
+
+.ct-empty {
+  padding: 36px 16px;
+  text-align: center;
+  color: #9fb8cd;
+}
+
+.ct-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid rgba(188, 223, 246, 0.22);
+  background: #13283d;
+}
+
+.ct-confirm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 169, 77, 0.14);
+  border: 1px solid rgba(255, 169, 77, 0.45);
+  color: #ffe3bf;
+  font-size: 0.88rem;
+}
+
+.ct-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.ct-btn {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 9px;
+  border: 1px solid #bcdff6;
+  background: transparent;
+  color: #edf5fc;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ct-btn-primary {
+  background: #ffd86b;
+  border-color: #ffd86b;
+  color: #1a1400;
+}
+
+.ct-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+dialog.ct-dialog :is(button, input, select):focus-visible {
+  outline: 3px solid #bcdff6;
+  outline-offset: 2px;
+}

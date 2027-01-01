@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "id": "card-trader",
+  "name": "Card Trader",
+  "version": "1.2.0",
+  "author": "CyberWolf1984",
+  "description": "Sell owned cards (individually or in bulk) in the shop for Coins equal to a percentage (default 15%) of their unmodified base shop cost.",
+  "separateSave": false,
+  "options": [
+    {
+      "id": "sell_percent",
+      "label": "Sell price (% of base shop cost)",
+      "type": "number",
+      "min": 5,
+      "max": 50,
+      "default": 15,
+      "hint": "Percentage of unmodified base shop cost paid in Coins. 15% (2 / 2 / 2 / 4 coins) prevents pack-flipping loops."
+    },
+    {
+      "id": "price_basis",
+      "label": "Base shop price basis",
+      "type": "choice",
+      "choices": ["midpoint", "low", "high"],
+      "default": "midpoint",
+      "hint": "Each card tier has a base shop range (8-12, 10-15, 13-20, 20-30). Midpoint gives 2 / 2 / 2 / 4 coins at 15%."
+    },
+    {
+      "id": "allow_deck_cards",
+      "label": "Allow selling cards in active deck",
+      "type": "bool",
+      "default": true,
+      "hint": "When on, cards currently in your deck can be sold as long as your pool stays at or above the Main Deck minimum."
+    },
+    {
+      "id": "protect_signatures",
+      "label": "Protect starter signature cards",
+      "type": "bool",
+      "default": true,
+      "hint": "Prevents selling your duelist's guaranteed starting signature cards."
+    },
+    {
+      "id": "count_coins_earned",
+      "label": "Count trade-in coins toward achievements",
+      "type": "bool",
+      "default": true,
+      "hint": "Adds trade-in payouts to run coins_earned (same as selling relics)."
+    }
+  ],
+  "changelog": [
+    {
+      "version": "1.2.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Fixed card images not loading in web builds by reading from ygo-card-art-v1 Cache Storage and mod asset URLs.",
+        "Added Bulk Sell controls (Select All Safe + Sell All Trunk).",
+        "Set default sell rate to 15% (2 / 2 / 2 / 4 coins) and added a configurable Sell Price % option (5-50%)."
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Rebalanced trade-in payout from 70% down to 20% of unmodified base shop cost (2 / 3 / 3 / 5 coins for Tiers 1-4 at midpoint)."
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-31",
+      "notes": [
+        "Added Sell Cards button and accessible multi-select Card Trader modal to the shop.",
+        "Pays 70% of each card's unmodified base shop tier cost, ignoring discounts and relic modifiers.",
+        "Enforces Main Deck minimum floor, fixed-deck guards, and pool/selected/misprint index safety."
+      ]
+    }
+  ]
+}

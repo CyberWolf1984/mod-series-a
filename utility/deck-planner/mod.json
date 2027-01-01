@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "id": "deck-planner",
+  "name": "Deck Planner (YDK)",
+  "version": "1.0.0",
+  "author": "CyberWolf1984",
+  "description": "TFT-style Deck Planner using standard .ydk files: import/export target decklists, highlight needed singles & packs in the shop, and filter/auto-add planned cards in the Deck Builder.",
+  "separateSave": false,
+  "options": [
+    {
+      "id": "highlight_shop_singles",
+      "label": "Highlight needed singles in shop",
+      "type": "bool",
+      "default": true,
+      "hint": "Adds a NEED N badge and highlight border to shop singles in your active .ydk plan."
+    },
+    {
+      "id": "highlight_shop_packs",
+      "label": "Highlight packs containing planned cards",
+      "type": "bool",
+      "default": true,
+      "hint": "Adds a planned card count badge to shop booster packs that contain cards you still need."
+    }
+  ],
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2027-01-01",
+      "notes": [
+        "Added TFT-style Deck Planner with standard .ydk import, paste, and export.",
+        "Highlights needed singles and booster packs directly in the shop.",
+        "Added Planned tab, Planned First sort, Add Planned button, and progress bar in Deck Builder."
+      ]
+    }
+  ]
+}

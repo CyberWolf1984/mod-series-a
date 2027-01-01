@@ -1,0 +1,360 @@
+// Deck Planner (YDK) — TFT-style target decklist planner with .ydk import/export,
+// shop single & booster pack highlighting, and persistent localStorage plans.
+
+const STORAGE_KEY = "ygo-deck-planner-v1";
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
+
+function parseYdk(text) {
+  const result = { main: [], extra: [], side: [] };
+  let zone = "main";
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line === "#main") {
+      zone = "main";
+      continue;
+    }
+    if (line === "#extra") {
+      zone = "extra";
+      continue;
+    }
+    if (line === "!side") {
+      zone = "side";
+      continue;
+    }
+    if (line.startsWith("#") || line.startsWith("!")) continue;
+    if (/^\d+$/.test(line)) result[zone].push(Number(line));
+  }
+  return result;
+}
+
+function exportYdk(plan) {
+  const lines = ["#created by Deck Planner (YGO Rogue Duelist)"];
+  lines.push("#main", ...(plan?.main || []).map(String));
+  lines.push("#extra", ...(plan?.extra || []).map(String));
+  lines.push("!side", ...(plan?.side || []).map(String));
+  return lines.join("\n") + "\n";
+}
+
+function planCounts(plan) {
+  const map = new Map();
+  for (const id of [...(plan?.main || []), ...(plan?.extra || [])]) {
+    map.set(Number(id), (map.get(Number(id)) || 0) + 1);
+  }
+  return map;
+}
+
+function missingCounts(plan, pool) {
+  const target = planCounts(plan);
+  const owned = new Map();
+  for (const id of pool || []) owned.set(Number(id), (owned.get(Number(id)) || 0) + 1);
+  const missing = new Map();
+  for (const [id, need] of target) {
+    const left = need - (owned.get(id) || 0);
+    if (left > 0) missing.set(id, left);
+  }
+  return missing;
+}
+
+function packPlanHits(pack, missingMap) {
+  if (!pack || !missingMap?.size) return 0;
+  const seen = new Set();
+  for (const id of [...(pack.common || []), ...(pack.rare || [])]) {
+    const num = Number(id);
+    if (missingMap.has(num)) seen.add(num);
+  }
+  return seen.size;
+}
+
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && parsed.active) return parsed;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return {
+    active: "default",
+    plans: { default: { name: "My Target Deck", main: [], extra: [], side: [] } },
+  };
+}
+
+function saveStore(store) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+const resolvedArt = new Map();
+let artCachePromise = null;
+function getArtCache() {
+  if (!artCachePromise) {
+    artCachePromise =
+      typeof globalThis.caches !== "undefined"
+        ? globalThis.caches.open("ygo-card-art-v1").catch(() => null)
+        : Promise.resolve(null);
+  }
+  return artCachePromise;
+}
+
+async function hydrateArt(dlg, ids, cardsById) {
+  const cache = await getArtCache();
+  if (!cache) return;
+  const base = new URL("./", location.href);
+  const needed = [...new Set(ids)].filter((id) => !resolvedArt.has(id));
+  await Promise.all(
+    needed.map(async (id) => {
+      const rel = `assets/cards/${id}.jpg`;
+      try {
+        const hit = (await cache.match(new URL(rel, base).href)) || (await cache.match(rel));
+        if (hit) {
+          const blob = await hit.blob();
+          if (blob?.size) {
+            const url = URL.createObjectURL(blob);
+            resolvedArt.set(id, url);
+            for (const img of dlg.querySelectorAll(`img[data-dp-card="${id}"]`)) img.src = url;
+            return;
+          }
+        }
+      } catch {
+        // Ignore
+      }
+      resolvedArt.set(id, cardsById.get(id)?.image || rel);
+    }),
+  );
+}
+
+export default function start(api) {
+  let dialogEl = null;
+
+  function ensureDialog() {
+    if (dialogEl && document.body.contains(dialogEl)) return dialogEl;
+    dialogEl = document.createElement("dialog");
+    dialogEl.className = "dp-dialog";
+    dialogEl.setAttribute("aria-labelledby", "dp-title");
+    document.body.append(dialogEl);
+    return dialogEl;
+  }
+
+  function decorateShop(root, run, content) {
+    const opts = api.options || {};
+    const store = loadStore();
+    const plan = store.plans[store.active];
+    if (!plan || (!plan.main.length && !plan.extra.length)) return;
+    const missing = missingCounts(plan, run?.pool || []);
+    if (!missing.size) return;
+
+    const packsById = new Map();
+    for (const p of content?.packs || []) packsById.set(String(p.id), p);
+
+    for (const old of root.querySelectorAll(".dp-badge")) old.remove();
+    for (const old of root.querySelectorAll(".dp-wanted")) old.classList.remove("dp-wanted");
+
+    (run?.shop || []).forEach((item, idx) => {
+      const tile = root.querySelector(`[data-shop-item="${idx}"]`)?.closest(".shop-product");
+      if (!tile || item.sold) return;
+      if (item.kind === "single" && opts.highlight_shop_singles !== false) {
+        const need = missing.get(Number(item.id));
+        if (need > 0) {
+          tile.classList.add("dp-wanted");
+          const badge = document.createElement("span");
+          badge.className = "dp-badge";
+          badge.textContent = `NEED ${need}`;
+          tile.append(badge);
+        }
+      } else if (item.kind === "pack" && opts.highlight_shop_packs !== false) {
+        const hits = packPlanHits(packsById.get(String(item.id)), missing);
+        if (hits > 0) {
+          tile.classList.add("dp-wanted");
+          const badge = document.createElement("span");
+          badge.className = "dp-badge";
+          badge.textContent = `★ ${hits} planned`;
+          tile.append(badge);
+        }
+      }
+    });
+  }
+
+  function openPlanner() {
+    const dlg = ensureDialog();
+    const cardsById = new Map();
+    for (const c of api.content?.()?.cards || []) cardsById.set(Number(c.id), c);
+    let showPaste = false;
+
+    function draw() {
+      const store = loadStore();
+      const plan = store.plans[store.active] || { name: "My Target Deck", main: [], extra: [], side: [] };
+      const pool = api.state?.()?.run?.pool || [];
+      const owned = new Map();
+      for (const id of pool) owned.set(Number(id), (owned.get(Number(id)) || 0) + 1);
+      const targets = planCounts(plan);
+      let ownedTotal = 0;
+      let targetTotal = 0;
+      for (const [id, need] of targets) {
+        targetTotal += need;
+        ownedTotal += Math.min(need, owned.get(id) || 0);
+      }
+
+      const renderZone = (label, key) => {
+        const counts = new Map();
+        for (const id of plan[key] || []) counts.set(Number(id), (counts.get(Number(id)) || 0) + 1);
+        if (!counts.size) return "";
+        const ids = [...counts.keys()];
+        return `
+          <h2 class="dp-section-title">${label} (${plan[key].length})</h2>
+          <div class="dp-grid">
+            ${ids
+              .map((id) => {
+                const need = counts.get(id);
+                const have = owned.get(id) || 0;
+                const card = cardsById.get(id);
+                const name = card?.name || `Card #${id}`;
+                const src = resolvedArt.get(id) || card?.image || `assets/cards/${id}.jpg`;
+                return `
+                  <div class="dp-card${have >= need ? " dp-complete" : ""}">
+                    <img data-dp-card="${id}" src="${esc(src)}" alt="${esc(name)}" />
+                    <span class="dp-card-name">${esc(name)}</span>
+                    <div class="dp-card-meta">
+                      <span>${have}/${need}</span>
+                      <button type="button" class="dp-rm" data-dp-rm="${key}:${id}">-1</button>
+                    </div>
+                  </div>`;
+              })
+              .join("")}
+          </div>`;
+      };
+
+      dlg.innerHTML = `
+        <div class="dp-head">
+          <h1 id="dp-title">Deck Planner (YDK) — ${ownedTotal}/${targetTotal} Owned</h1>
+          <button type="button" class="dp-btn" data-dp="close">Close</button>
+        </div>
+        <div class="dp-toolbar">
+          <input class="dp-input" id="dp-plan-name" value="${esc(plan.name)}" aria-label="Plan name" />
+          <label class="dp-btn" style="display:inline-flex;align-items:center;">
+            Import .ydk
+            <input type="file" id="dp-file" accept=".ydk,.txt" hidden />
+          </label>
+          <button type="button" class="dp-btn" data-dp="toggle-paste">${showPaste ? "Hide Paste" : "Paste .ydk"}</button>
+          <button type="button" class="dp-btn" data-dp="export">Export .ydk</button>
+          <button type="button" class="dp-btn" data-dp="clear">Clear</button>
+        </div>
+        <div class="dp-body">
+          ${
+            showPaste
+              ? `<textarea class="dp-paste" id="dp-paste-box" placeholder="#main\n89631139\n#extra\n!side"></textarea>
+                 <button type="button" class="dp-btn dp-btn-primary" data-dp="apply-paste">Load Pasted .ydk</button>`
+              : ""
+          }
+          ${
+            plan.main.length || plan.extra.length || plan.side.length
+              ? renderZone("Main Deck", "main") +
+                renderZone("Extra Deck", "extra") +
+                renderZone("Side Deck", "side")
+              : `<div class="dp-empty">Import or paste a standard <strong>.ydk</strong> decklist to highlight wanted singles & packs in the shop.</div>`
+          }
+        </div>
+      `;
+
+      const allIds = [...new Set([...plan.main, ...plan.extra, ...plan.side].map(Number))];
+      void hydrateArt(dlg, allIds, cardsById);
+
+      dlg.querySelector("#dp-plan-name")?.addEventListener("change", (e) => {
+        const s = loadStore();
+        s.plans[s.active].name = e.target.value.trim() || "My Target Deck";
+        saveStore(s);
+      });
+
+      dlg.querySelector("#dp-file")?.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const text = await file.text();
+        const parsed = parseYdk(text);
+        const s = loadStore();
+        s.plans[s.active] = {
+          name: file.name.replace(/\.ydk$/i, ""),
+          ...parsed,
+        };
+        saveStore(s);
+        api.toast(`Imported ${parsed.main.length} Main / ${parsed.extra.length} Extra cards.`);
+        draw();
+        api.render?.();
+      });
+
+      dlg.onclick = (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+        const act = btn.dataset.dp;
+        if (act === "close") {
+          dlg.close();
+          return;
+        }
+        if (act === "toggle-paste") {
+          showPaste = !showPaste;
+          draw();
+          return;
+        }
+        if (act === "apply-paste") {
+          const text = dlg.querySelector("#dp-paste-box")?.value || "";
+          const parsed = parseYdk(text);
+          const s = loadStore();
+          s.plans[s.active] = { name: s.plans[s.active]?.name || "Imported Plan", ...parsed };
+          saveStore(s);
+          showPaste = false;
+          api.toast(`Loaded ${parsed.main.length} Main / ${parsed.extra.length} Extra cards.`);
+          draw();
+          api.render?.();
+          return;
+        }
+        if (act === "export") {
+          const s = loadStore();
+          const current = s.plans[s.active];
+          const blob = new Blob([exportYdk(current)], { type: "text/plain" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `${(current?.name || "deck-plan").replace(/[^\w-]+/g, "_")}.ydk`;
+          a.click();
+          URL.revokeObjectURL(url);
+          return;
+        }
+        if (act === "clear") {
+          const s = loadStore();
+          s.plans[s.active] = { name: "My Target Deck", main: [], extra: [], side: [] };
+          saveStore(s);
+          draw();
+          api.render?.();
+          return;
+        }
+        if (btn.dataset.dpRm) {
+          const [zone, idStr] = btn.dataset.dpRm.split(":");
+          const id = Number(idStr);
+          const s = loadStore();
+          const arr = s.plans[s.active][zone] || [];
+          const idx = arr.indexOf(id);
+          if (idx >= 0) arr.splice(idx, 1);
+          saveStore(s);
+          draw();
+          api.render?.();
+        }
+      };
+    }
+
+    draw();
+    if (!dlg.open) dlg.showModal();
+  }
+
+  api.on("shop", ({ root, run, content, addButton }) => {
+    addButton("Deck Planner", () => openPlanner());
+    decorateShop(root, run, content);
+  });
+}

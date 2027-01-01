@@ -1,0 +1,12 @@
+# Ignore all Markdown files except root README.md
+*.md
+!README.md
+
+# Caches & OS artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

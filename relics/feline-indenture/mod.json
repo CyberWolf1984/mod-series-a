@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "feline-indenture",
+  "name": "Feline Indenture",
+  "version": "2.0.0",
+  "author": "CyberWolf1984",
+  "description": "Adds the Feline Indenture relic: after every Duel victory, gamble 50% of your pre-duel Coins (rounded down) on a 3D coinflip — Heads wins +50%, Tails loses -50%.",
+  "icon": "assets/relics/feline_indenture.png",
+  "separateSave": false,
+  "changelog": [
+    {
+      "version": "2.0.0",
+      "date": "2027-01-01",
+      "notes": [
+        "Renamed Cat Tax to Feline Indenture.",
+        "Buffed interest stake to 50% of pre-duel Coins (rounded down) on a 50/50 coinflip (+50% on Heads, -50% on Tails).",
+        "Added a witty 3D coinflip animation overlay when the next duel starts."
+      ]
+    }
+  ]
+}
