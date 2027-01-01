@@ -12,7 +12,7 @@ const { inspectMod } = await import(`file://${path.join(gameMods, "mod-format.js
 const expected = [
   { file: "card-trader.zip", id: "card-trader", version: "1.2.0" },
   { file: "feline-indenture.zip", id: "feline-indenture", version: "2.0.0" },
-  { file: "deck-planner.zip", id: "deck-planner", version: "1.0.0" },
+  { file: "deck-planner.zip", id: "deck-planner", version: "1.1.0" },
 ];
 
 for (const item of expected) {

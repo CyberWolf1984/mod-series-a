@@ -70,6 +70,96 @@ function packPlanHits(pack, missingMap) {
   return seen.size;
 }
 
+const EXTRA_DECK_TYPES = 0x40 | 0x2000 | 0x800000 | 0x4000000;
+
+function validatePlan(plan, cardsById, run = null) {
+  const errors = [];
+  const cardErrors = new Map();
+  const addCardErr = (id, msg) => {
+    if (!cardErrors.has(id)) cardErrors.set(id, []);
+    const list = cardErrors.get(id);
+    if (!list.includes(msg)) list.push(msg);
+  };
+
+  const main = plan?.main || [];
+  const extra = plan?.extra || [];
+  const side = plan?.side || [];
+  const mainMax = run?.deck_rules?.max ?? 60;
+  const extraMax = run?.deck_rules?.extra ?? 15;
+  const minMain = run?.deck_rules?.min ?? 40;
+  const singleton = (run?.artifacts || []).includes("cursed_singleton_pact");
+  const unlimited = (run?.artifacts || []).includes("broken_limiter");
+  const defaultLimit = unlimited ? null : singleton ? 1 : (run?.deck_rules?.copies ?? 3);
+  const customLimits = run?.deck_rules?.cards || {};
+
+  if (main.length > 0 && main.length < minMain) {
+    errors.push({ kind: "size", message: `Main Deck has ${main.length} cards (needs at least ${minMain}).` });
+  }
+  if (main.length > mainMax) {
+    errors.push({ kind: "size", message: `Main Deck has ${main.length} cards (maximum is ${mainMax}).` });
+  }
+  if (extra.length > extraMax) {
+    errors.push({ kind: "size", message: `Extra Deck has ${extra.length} cards (maximum is ${extraMax}).` });
+  }
+
+  const unknownIds = new Set();
+  const checkZone = (ids, zone) => {
+    for (const rawId of ids) {
+      const id = Number(rawId);
+      const card = cardsById.get(id);
+      if (!card) {
+        unknownIds.add(id);
+        addCardErr(id, `Card #${id} does not exist in the game yet.`);
+        continue;
+      }
+      const isExtra = Boolean(Number(card?.data?.type || 0) & EXTRA_DECK_TYPES);
+      if (zone === "main" && isExtra) {
+        const msg = `${card.name} is an Extra Deck monster and cannot be in the Main Deck.`;
+        addCardErr(id, msg);
+        errors.push({ kind: "zone", cardId: id, message: msg });
+      } else if (zone === "extra" && !isExtra) {
+        const msg = `${card.name} is not an Extra Deck monster and cannot be in the Extra Deck.`;
+        addCardErr(id, msg);
+        errors.push({ kind: "zone", cardId: id, message: msg });
+      }
+    }
+  };
+  checkZone(main, "main");
+  checkZone(extra, "extra");
+  checkZone(side, "side");
+
+  for (const id of unknownIds) {
+    errors.push({ kind: "missing", cardId: id, message: `Card #${id} is not in the game (yet).` });
+  }
+
+  const counts = new Map();
+  const repId = new Map();
+  for (const rawId of [...main, ...extra]) {
+    const id = Number(rawId);
+    const card = cardsById.get(id);
+    if (!card) continue;
+    const aliasId = Number(card?.data?.alias || 0);
+    const baseCard = (aliasId && cardsById.get(aliasId)) || card;
+    const key = String(baseCard.name || id).toLowerCase();
+    counts.set(key, (counts.get(key) || 0) + 1);
+    if (!repId.has(key)) repId.set(key, { id, name: baseCard.name || `Card #${id}` });
+  }
+  for (const [key, count] of counts) {
+    const { id, name } = repId.get(key);
+    const cardLimit = customLimits[String(id)] ?? defaultLimit;
+    if (cardLimit !== null && count > cardLimit) {
+      const msg =
+        cardLimit === 0
+          ? `${name} is Forbidden.`
+          : `${name} has ${count} copies (max ${cardLimit} allowed).`;
+      addCardErr(id, msg);
+      errors.push({ kind: "limit", cardId: id, message: msg });
+    }
+  }
+
+  return { valid: errors.length === 0, errors, cardErrors, unknownIds };
+}
+
 function loadStore() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -193,7 +283,9 @@ export default function start(api) {
     function draw() {
       const store = loadStore();
       const plan = store.plans[store.active] || { name: "My Target Deck", main: [], extra: [], side: [] };
-      const pool = api.state?.()?.run?.pool || [];
+      const run = api.state?.()?.run || null;
+      const pool = run?.pool || [];
+      const validation = validatePlan(plan, cardsById, run);
       const owned = new Map();
       for (const id of pool) owned.set(Number(id), (owned.get(Number(id)) || 0) + 1);
       const targets = planCounts(plan);
@@ -219,10 +311,14 @@ export default function start(api) {
                 const card = cardsById.get(id);
                 const name = card?.name || `Card #${id}`;
                 const src = resolvedArt.get(id) || card?.image || `assets/cards/${id}.jpg`;
+                const errs = validation.cardErrors.get(id) || [];
+                const hasErr = errs.length > 0;
+                const errTip = hasErr ? errs.join(" ") : "";
                 return `
-                  <div class="dp-card${have >= need ? " dp-complete" : ""}">
+                  <div class="dp-card${hasErr ? " dp-card-error" : have >= need ? " dp-complete" : ""}"${hasErr ? ` title="${esc(errTip)}"` : ""}>
+                    ${hasErr ? `<span class="dp-err-tag">${validation.unknownIds.has(id) ? "Not in game" : "Rule error"}</span>` : ""}
                     <img data-dp-card="${id}" src="${esc(src)}" alt="${esc(name)}" />
-                    <span class="dp-card-name">${esc(name)}</span>
+                    <span class="dp-card-name${hasErr ? " dp-squiggle" : ""}">${esc(name)}</span>
                     <div class="dp-card-meta">
                       <span>${have}/${need}</span>
                       <button type="button" class="dp-rm" data-dp-rm="${key}:${id}">-1</button>
@@ -232,6 +328,24 @@ export default function start(api) {
               .join("")}
           </div>`;
       };
+
+      const errorBanner =
+        !validation.valid && (plan.main.length || plan.extra.length || plan.side.length)
+          ? `<div class="dp-errors" role="alert">
+              <div class="dp-errors-head">
+                <span class="dp-errors-title">${validation.errors.length} deck problem${validation.errors.length === 1 ? "" : "s"} detected</span>
+                ${
+                  validation.unknownIds.size
+                    ? `<button type="button" class="dp-btn" data-dp="strip-unknown">Remove ${validation.unknownIds.size} unavailable card${validation.unknownIds.size === 1 ? "" : "s"}</button>`
+                    : ""
+                }
+              </div>
+              <ul>${validation.errors
+                .slice(0, 8)
+                .map((e) => `<li><span class="dp-squiggle">${esc(e.message)}</span></li>`)
+                .join("")}${validation.errors.length > 8 ? `<li>…and ${validation.errors.length - 8} more</li>` : ""}</ul>
+            </div>`
+          : "";
 
       dlg.innerHTML = `
         <div class="dp-head">
@@ -249,6 +363,7 @@ export default function start(api) {
           <button type="button" class="dp-btn" data-dp="clear">Clear</button>
         </div>
         <div class="dp-body">
+          ${errorBanner}
           ${
             showPaste
               ? `<textarea class="dp-paste" id="dp-paste-box" placeholder="#main\n89631139\n#extra\n!side"></textarea>
@@ -325,6 +440,18 @@ export default function start(api) {
           a.download = `${(current?.name || "deck-plan").replace(/[^\w-]+/g, "_")}.ydk`;
           a.click();
           URL.revokeObjectURL(url);
+          return;
+        }
+        if (act === "strip-unknown") {
+          const s = loadStore();
+          const cur = s.plans[s.active];
+          for (const z of ["main", "extra", "side"]) {
+            cur[z] = (cur[z] || []).filter((id) => cardsById.has(Number(id)));
+          }
+          saveStore(s);
+          api.toast("Removed unavailable cards from your plan.");
+          draw();
+          api.render?.();
           return;
         }
         if (act === "clear") {

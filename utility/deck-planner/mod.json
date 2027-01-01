@@ -2,9 +2,9 @@
   "format": 1,
   "id": "deck-planner",
   "name": "Deck Planner (YDK)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "CyberWolf1984",
-  "description": "TFT-style Deck Planner using standard .ydk files: import/export target decklists, highlight needed singles & packs in the shop, and filter/auto-add planned cards in the Deck Builder.",
+  "description": "TFT-style Deck Planner using standard .ydk files: import/export target decklists, validate against in-game cards & rules, highlight needed singles & packs in the shop, and filter/auto-add planned cards in the Deck Builder.",
   "separateSave": false,
   "options": [
     {
@@ -23,6 +23,14 @@
     }
   ],
   "changelog": [
+    {
+      "version": "1.1.0",
+      "date": "2027-01-01",
+      "notes": [
+        "Added IDE-style .ydk validation with red wavy underlines and an Errors panel for cards not in the game or decks breaking in-game rules (size, copy limits, Extra/Main zone placement).",
+        "Added a one-click Remove Unavailable Cards button."
+      ]
+    },
     {
       "version": "1.0.0",
       "date": "2027-01-01",

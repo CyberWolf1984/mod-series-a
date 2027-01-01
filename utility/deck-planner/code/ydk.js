@@ -67,3 +67,94 @@ export function packPlanHits(pack, missingMap) {
   }
   return seen.size;
 }
+
+const EXTRA_DECK_TYPES = 0x40 | 0x2000 | 0x800000 | 0x4000000;
+
+export function validatePlan(plan, cardsById, run = null) {
+  const errors = [];
+  const cardErrors = new Map();
+  const addCardErr = (id, msg) => {
+    if (!cardErrors.has(id)) cardErrors.set(id, []);
+    const list = cardErrors.get(id);
+    if (!list.includes(msg)) list.push(msg);
+  };
+
+  const main = plan?.main || [];
+  const extra = plan?.extra || [];
+  const side = plan?.side || [];
+  const mainMax = run?.deck_rules?.max ?? 60;
+  const extraMax = run?.deck_rules?.extra ?? 15;
+  const minMain = run?.deck_rules?.min ?? 40;
+  const singleton = (run?.artifacts || []).includes("cursed_singleton_pact");
+  const unlimited = (run?.artifacts || []).includes("broken_limiter");
+  const defaultLimit = unlimited ? null : singleton ? 1 : (run?.deck_rules?.copies ?? 3);
+  const customLimits = run?.deck_rules?.cards || {};
+
+  if (main.length > 0 && main.length < minMain) {
+    errors.push({ kind: "size", message: `Main Deck has ${main.length} cards (needs at least ${minMain}).` });
+  }
+  if (main.length > mainMax) {
+    errors.push({ kind: "size", message: `Main Deck has ${main.length} cards (maximum is ${mainMax}).` });
+  }
+  if (extra.length > extraMax) {
+    errors.push({ kind: "size", message: `Extra Deck has ${extra.length} cards (maximum is ${extraMax}).` });
+  }
+
+  const unknownIds = new Set();
+  const checkZone = (ids, zone) => {
+    for (const rawId of ids) {
+      const id = Number(rawId);
+      const card = cardsById.get(id);
+      if (!card) {
+        unknownIds.add(id);
+        addCardErr(id, `Card #${id} does not exist in the game yet.`);
+        continue;
+      }
+      const isExtra = Boolean(Number(card?.data?.type || 0) & EXTRA_DECK_TYPES);
+      if (zone === "main" && isExtra) {
+        const msg = `${card.name} is an Extra Deck monster and cannot be in the Main Deck.`;
+        addCardErr(id, msg);
+        errors.push({ kind: "zone", cardId: id, message: msg });
+      } else if (zone === "extra" && !isExtra) {
+        const msg = `${card.name} is not an Extra Deck monster and cannot be in the Extra Deck.`;
+        addCardErr(id, msg);
+        errors.push({ kind: "zone", cardId: id, message: msg });
+      }
+    }
+  };
+  checkZone(main, "main");
+  checkZone(extra, "extra");
+  checkZone(side, "side");
+
+  for (const id of unknownIds) {
+    errors.push({ kind: "missing", cardId: id, message: `Card #${id} is not in the game (yet).` });
+  }
+
+  // Copy-limit checks across Main + Extra (grouped by alias/name like campaign.py limit_identity).
+  const counts = new Map();
+  const repId = new Map();
+  for (const rawId of [...main, ...extra]) {
+    const id = Number(rawId);
+    const card = cardsById.get(id);
+    if (!card) continue;
+    const aliasId = Number(card?.data?.alias || 0);
+    const baseCard = (aliasId && cardsById.get(aliasId)) || card;
+    const key = String(baseCard.name || id).toLowerCase();
+    counts.set(key, (counts.get(key) || 0) + 1);
+    if (!repId.has(key)) repId.set(key, { id, name: baseCard.name || `Card #${id}` });
+  }
+  for (const [key, count] of counts) {
+    const { id, name } = repId.get(key);
+    const cardLimit = customLimits[String(id)] ?? defaultLimit;
+    if (cardLimit !== null && count > cardLimit) {
+      const msg =
+        cardLimit === 0
+          ? `${name} is Forbidden.`
+          : `${name} has ${count} copies (max ${cardLimit} allowed).`;
+      addCardErr(id, msg);
+      errors.push({ kind: "limit", cardId: id, message: msg });
+    }
+  }
+
+  return { valid: errors.length === 0, errors, cardErrors, unknownIds };
+}

@@ -188,6 +188,65 @@ dialog.dp-dialog::backdrop {
   pointer-events: none;
 }
 
+/* IDE-style validation errors */
+.dp-errors {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 92, 92, 0.55);
+  background: rgba(255, 68, 68, 0.12);
+  color: #ffd4d4;
+  font-size: 0.84rem;
+}
+
+.dp-errors-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.dp-errors-title {
+  font-weight: 700;
+  color: #ff8585;
+  text-decoration: underline wavy #ff5c5c;
+  text-underline-offset: 3px;
+}
+
+.dp-errors ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dp-card.dp-card-error {
+  border-color: #ff5c5c;
+  background: #2b141a;
+}
+
+.dp-squiggle {
+  text-decoration: underline wavy #ff5c5c;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  color: #ffb4b4;
+}
+
+.dp-err-tag {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(160, 20, 20, 0.92);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+
 /* Deck Builder top section */
 .dp-db-bar {
   display: flex;

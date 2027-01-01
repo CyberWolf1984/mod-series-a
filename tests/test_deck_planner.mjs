@@ -4,6 +4,7 @@ import {
   exportYdk,
   missingCounts,
   packPlanHits,
+  validatePlan,
 } from "../utility/deck-planner/code/ydk.js";
 
 const sample = `
@@ -40,5 +41,24 @@ const hits = packPlanHits(
   missing,
 );
 assert.equal(hits, 2);
+
+// Validation checks: missing card, >3 copy limit, Fusion in Main, Main Deck < 40
+const cardsById = new Map([
+  [74677422, { id: 74677422, name: "Red-Eyes Black Dragon", data: { type: 0x11 } }],
+  [23995346, { id: 23995346, name: "Blue-Eyes Ultimate Dragon", data: { type: 0x41 } }],
+]);
+const badPlan = {
+  main: [74677422, 74677422, 74677422, 74677422, 23995346, 99999999],
+  extra: [74677422],
+  side: [],
+};
+const val = validatePlan(badPlan, cardsById);
+assert.equal(val.valid, false);
+assert.equal(val.unknownIds.has(99999999), true);
+assert.equal(val.errors.some((e) => e.kind === "missing" && e.cardId === 99999999), true);
+assert.equal(val.errors.some((e) => e.kind === "limit" && e.cardId === 74677422), true);
+assert.equal(val.errors.some((e) => e.kind === "zone" && e.cardId === 23995346), true);
+assert.equal(val.errors.some((e) => e.kind === "zone" && e.cardId === 74677422), true);
+assert.equal(val.errors.some((e) => e.kind === "size"), true);
 
 console.log("test_deck_planner.mjs: ALL CHECKS PASSED");
