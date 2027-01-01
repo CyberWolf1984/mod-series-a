@@ -274,18 +274,58 @@ export default function start(api) {
     });
   }
 
-  function openPlanner() {
+function renderHighlightedYdk(text, cardsById, validation) {
+  const lines = String(text || "").split(/\r?\n/);
+  if (!text.trim()) {
+    return `<span class="dp-hl-comment">// Paste or import a .ydk file to see live syntax highlighting</span>`;
+  }
+  return lines
+    .map((raw) => {
+      const trimmed = raw.trim();
+      if (!trimmed) return `<span class="dp-hl-line"> </span>`;
+      if (trimmed === "#main" || trimmed === "#extra" || trimmed === "!side") {
+        return `<span class="dp-hl-line dp-hl-header">${esc(trimmed)}</span>`;
+      }
+      if (trimmed.startsWith("#") || trimmed.startsWith("!")) {
+        return `<span class="dp-hl-line dp-hl-comment">${esc(raw)}</span>`;
+      }
+      if (/^\d+$/.test(trimmed)) {
+        const id = Number(trimmed);
+        const card = cardsById.get(id);
+        const errs = validation.cardErrors.get(id) || [];
+        if (!card) {
+          return `<span class="dp-hl-line"><span class="dp-hl-error">${esc(trimmed)}</span><span class="dp-hl-reason">// Not in game</span></span>`;
+        }
+        if (errs.length) {
+          return `<span class="dp-hl-line"><span class="dp-hl-error">${esc(trimmed)}</span><span class="dp-hl-reason">// ${esc(card.name)} — ${esc(errs[0])}</span></span>`;
+        }
+        return `<span class="dp-hl-line"><span class="dp-hl-valid">${esc(trimmed)}</span><span class="dp-hl-card-hint">// ${esc(card.name)}</span></span>`;
+      }
+      return `<span class="dp-hl-line"><span class="dp-hl-error">${esc(raw)}</span><span class="dp-hl-reason">// Invalid passcode</span></span>`;
+    })
+    .join("");
+}
+
+function openPlanner() {
     const dlg = ensureDialog();
     const cardsById = new Map();
     for (const c of api.content?.()?.cards || []) cardsById.set(Number(c.id), c);
-    let showPaste = false;
+    const initialStore = loadStore();
+    const initialPlan = initialStore.plans[initialStore.active];
+    let draftName = initialPlan?.name || "My Target Deck";
+    let draftYdk =
+      initialPlan && (initialPlan.main?.length || initialPlan.extra?.length || initialPlan.side?.length)
+        ? exportYdk(initialPlan)
+        : "";
+    let showPaste = !draftYdk;
 
     function draw() {
       const store = loadStore();
       const plan = store.plans[store.active] || { name: "My Target Deck", main: [], extra: [], side: [] };
       const run = api.state?.()?.run || null;
       const pool = run?.pool || [];
-      const validation = validatePlan(plan, cardsById, run);
+      const draftParsed = parseYdk(draftYdk);
+      const draftValidation = validatePlan(draftParsed, cardsById, run);
       const owned = new Map();
       for (const id of pool) owned.set(Number(id), (owned.get(Number(id)) || 0) + 1);
       const targets = planCounts(plan);
@@ -311,14 +351,10 @@ export default function start(api) {
                 const card = cardsById.get(id);
                 const name = card?.name || `Card #${id}`;
                 const src = resolvedArt.get(id) || card?.image || `assets/cards/${id}.jpg`;
-                const errs = validation.cardErrors.get(id) || [];
-                const hasErr = errs.length > 0;
-                const errTip = hasErr ? errs.join(" ") : "";
                 return `
-                  <div class="dp-card${hasErr ? " dp-card-error" : have >= need ? " dp-complete" : ""}"${hasErr ? ` title="${esc(errTip)}"` : ""}>
-                    ${hasErr ? `<span class="dp-err-tag">${validation.unknownIds.has(id) ? "Not in game" : "Rule error"}</span>` : ""}
+                  <div class="dp-card${have >= need ? " dp-complete" : ""}">
                     <img data-dp-card="${id}" src="${esc(src)}" alt="${esc(name)}" />
-                    <span class="dp-card-name${hasErr ? " dp-squiggle" : ""}">${esc(name)}</span>
+                    <span class="dp-card-name">${esc(name)}</span>
                     <div class="dp-card-meta">
                       <span>${have}/${need}</span>
                       <button type="button" class="dp-rm" data-dp-rm="${key}:${id}">-1</button>
@@ -330,20 +366,20 @@ export default function start(api) {
       };
 
       const errorBanner =
-        !validation.valid && (plan.main.length || plan.extra.length || plan.side.length)
+        showPaste && !draftValidation.valid && (draftParsed.main.length || draftParsed.extra.length || draftParsed.side.length)
           ? `<div class="dp-errors" role="alert">
               <div class="dp-errors-head">
-                <span class="dp-errors-title">${validation.errors.length} deck problem${validation.errors.length === 1 ? "" : "s"} detected</span>
+                <span class="dp-errors-title">${draftValidation.errors.length} problem${draftValidation.errors.length === 1 ? "" : "s"} in .ydk</span>
                 ${
-                  validation.unknownIds.size
-                    ? `<button type="button" class="dp-btn" data-dp="strip-unknown">Remove ${validation.unknownIds.size} unavailable card${validation.unknownIds.size === 1 ? "" : "s"}</button>`
+                  draftValidation.unknownIds.size
+                    ? `<button type="button" class="dp-btn" data-dp="strip-unknown">Remove ${draftValidation.unknownIds.size} unavailable card${draftValidation.unknownIds.size === 1 ? "" : "s"}</button>`
                     : ""
                 }
               </div>
-              <ul>${validation.errors
+              <ul>${draftValidation.errors
                 .slice(0, 8)
                 .map((e) => `<li><span class="dp-squiggle">${esc(e.message)}</span></li>`)
-                .join("")}${validation.errors.length > 8 ? `<li>…and ${validation.errors.length - 8} more</li>` : ""}</ul>
+                .join("")}${draftValidation.errors.length > 8 ? `<li>…and ${draftValidation.errors.length - 8} more</li>` : ""}</ul>
             </div>`
           : "";
 
@@ -353,12 +389,13 @@ export default function start(api) {
           <button type="button" class="dp-btn" data-dp="close">Close</button>
         </div>
         <div class="dp-toolbar">
-          <input class="dp-input" id="dp-plan-name" value="${esc(plan.name)}" aria-label="Plan name" />
+          <input class="dp-input" id="dp-plan-name" value="${esc(draftName)}" aria-label="Plan name" />
           <label class="dp-btn" style="display:inline-flex;align-items:center;">
             Import .ydk
             <input type="file" id="dp-file" accept=".ydk,.txt" hidden />
           </label>
-          <button type="button" class="dp-btn" data-dp="toggle-paste">${showPaste ? "Hide Paste" : "Paste .ydk"}</button>
+          <button type="button" class="dp-btn" data-dp="toggle-paste">${showPaste ? "Hide Editor" : "Edit .ydk"}</button>
+          <button type="button" class="dp-btn dp-btn-primary" data-dp="save-plan">Save Plan</button>
           <button type="button" class="dp-btn" data-dp="export">Export .ydk</button>
           <button type="button" class="dp-btn" data-dp="clear">Clear</button>
         </div>
@@ -366,8 +403,10 @@ export default function start(api) {
           ${errorBanner}
           ${
             showPaste
-              ? `<textarea class="dp-paste" id="dp-paste-box" placeholder="#main\n89631139\n#extra\n!side"></textarea>
-                 <button type="button" class="dp-btn dp-btn-primary" data-dp="apply-paste">Load Pasted .ydk</button>`
+              ? `<div class="dp-editor-wrap">
+                  <textarea class="dp-paste" id="dp-paste-box" spellcheck="false" aria-label="YDK text editor" placeholder="#main\n89631139\n#extra\n!side">${esc(draftYdk)}</textarea>
+                  <div class="dp-highlight-box" id="dp-hl-preview" aria-label="Syntax-highlighted YDK preview">${renderHighlightedYdk(draftYdk, cardsById, draftValidation)}</div>
+                 </div>`
               : ""
           }
           ${
@@ -375,7 +414,7 @@ export default function start(api) {
               ? renderZone("Main Deck", "main") +
                 renderZone("Extra Deck", "extra") +
                 renderZone("Side Deck", "side")
-              : `<div class="dp-empty">Import or paste a standard <strong>.ydk</strong> decklist to highlight wanted singles & packs in the shop.</div>`
+              : `<div class="dp-empty">Import or paste a standard <strong>.ydk</strong> decklist above, review the syntax highlighting, and click <strong>Save Plan</strong>.</div>`
           }
         </div>
       `;
@@ -383,26 +422,26 @@ export default function start(api) {
       const allIds = [...new Set([...plan.main, ...plan.extra, ...plan.side].map(Number))];
       void hydrateArt(dlg, allIds, cardsById);
 
-      dlg.querySelector("#dp-plan-name")?.addEventListener("change", (e) => {
-        const s = loadStore();
-        s.plans[s.active].name = e.target.value.trim() || "My Target Deck";
-        saveStore(s);
+      dlg.querySelector("#dp-plan-name")?.addEventListener("input", (e) => {
+        draftName = e.target.value;
+      });
+
+      dlg.querySelector("#dp-paste-box")?.addEventListener("input", (e) => {
+        draftYdk = e.target.value;
+        const parsed = parseYdk(draftYdk);
+        const validation = validatePlan(parsed, cardsById, run);
+        const preview = dlg.querySelector("#dp-hl-preview");
+        if (preview) preview.innerHTML = renderHighlightedYdk(draftYdk, cardsById, validation);
       });
 
       dlg.querySelector("#dp-file")?.addEventListener("change", async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const text = await file.text();
-        const parsed = parseYdk(text);
-        const s = loadStore();
-        s.plans[s.active] = {
-          name: file.name.replace(/\.ydk$/i, ""),
-          ...parsed,
-        };
-        saveStore(s);
-        api.toast(`Imported ${parsed.main.length} Main / ${parsed.extra.length} Extra cards.`);
+        draftYdk = await file.text();
+        draftName = file.name.replace(/\.ydk$/i, "") || draftName;
+        showPaste = true;
+        api.toast(`Loaded ${file.name} into editor — review and click Save Plan.`);
         draw();
-        api.render?.();
       });
 
       dlg.onclick = (e) => {
@@ -418,43 +457,42 @@ export default function start(api) {
           draw();
           return;
         }
-        if (act === "apply-paste") {
-          const text = dlg.querySelector("#dp-paste-box")?.value || "";
-          const parsed = parseYdk(text);
+        if (act === "save-plan") {
+          const parsed = parseYdk(draftYdk);
           const s = loadStore();
-          s.plans[s.active] = { name: s.plans[s.active]?.name || "Imported Plan", ...parsed };
+          s.plans[s.active] = {
+            name: draftName.trim() || "My Target Deck",
+            ...parsed,
+          };
           saveStore(s);
-          showPaste = false;
-          api.toast(`Loaded ${parsed.main.length} Main / ${parsed.extra.length} Extra cards.`);
+          api.toast(`Saved plan: ${parsed.main.length} Main / ${parsed.extra.length} Extra cards.`);
           draw();
           api.render?.();
           return;
         }
         if (act === "export") {
-          const s = loadStore();
-          const current = s.plans[s.active];
-          const blob = new Blob([exportYdk(current)], { type: "text/plain" });
+          const blob = new Blob([draftYdk || exportYdk(plan)], { type: "text/plain" });
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
-          a.download = `${(current?.name || "deck-plan").replace(/[^\w-]+/g, "_")}.ydk`;
+          a.download = `${(draftName || "deck-plan").replace(/[^\w-]+/g, "_")}.ydk`;
           a.click();
           URL.revokeObjectURL(url);
           return;
         }
         if (act === "strip-unknown") {
-          const s = loadStore();
-          const cur = s.plans[s.active];
+          const cleaned = parseYdk(draftYdk);
           for (const z of ["main", "extra", "side"]) {
-            cur[z] = (cur[z] || []).filter((id) => cardsById.has(Number(id)));
+            cleaned[z] = cleaned[z].filter((id) => cardsById.has(Number(id)));
           }
-          saveStore(s);
-          api.toast("Removed unavailable cards from your plan.");
+          draftYdk = exportYdk(cleaned);
+          api.toast("Removed unavailable cards from the .ydk editor.");
           draw();
-          api.render?.();
           return;
         }
         if (act === "clear") {
+          draftYdk = "";
+          draftName = "My Target Deck";
           const s = loadStore();
           s.plans[s.active] = { name: "My Target Deck", main: [], extra: [], side: [] };
           saveStore(s);
@@ -470,6 +508,7 @@ export default function start(api) {
           const idx = arr.indexOf(id);
           if (idx >= 0) arr.splice(idx, 1);
           saveStore(s);
+          draftYdk = exportYdk(s.plans[s.active]);
           draw();
           api.render?.();
         }

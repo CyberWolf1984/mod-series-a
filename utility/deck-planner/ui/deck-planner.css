@@ -247,6 +247,64 @@ dialog.dp-dialog::backdrop {
   font-weight: 800;
 }
 
+/* Live .ydk syntax-highlighted editor */
+.dp-editor-wrap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.dp-highlight-box {
+  min-height: 180px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(127, 211, 255, 0.35);
+  background: #07111c;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.dp-hl-line {
+  display: block;
+}
+
+.dp-hl-header {
+  color: #7fd3ff;
+  font-weight: 700;
+}
+
+.dp-hl-comment {
+  color: #7a95ab;
+  font-style: italic;
+}
+
+.dp-hl-valid {
+  color: #6ee7b7;
+}
+
+.dp-hl-card-hint {
+  color: #88a4bb;
+  margin-left: 8px;
+}
+
+.dp-hl-error {
+  color: #ff8585;
+  text-decoration: underline wavy #ff5c5c;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.dp-hl-reason {
+  color: #ff9c9c;
+  margin-left: 8px;
+  font-style: italic;
+}
+
 /* Deck Builder top section */
 .dp-db-bar {
   display: flex;

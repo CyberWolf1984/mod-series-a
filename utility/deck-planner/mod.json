@@ -2,9 +2,9 @@
   "format": 1,
   "id": "deck-planner",
   "name": "Deck Planner (YDK)",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "CyberWolf1984",
-  "description": "TFT-style Deck Planner using standard .ydk files: import/export target decklists, validate against in-game cards & rules, highlight needed singles & packs in the shop, and filter/auto-add planned cards in the Deck Builder.",
+  "description": "TFT-style Deck Planner using standard .ydk files: live syntax-highlighted .ydk editor, file import into editor, Save Plan, shop single & pack highlights, and Deck Builder integration.",
   "separateSave": false,
   "options": [
     {
@@ -23,6 +23,14 @@
     }
   ],
   "changelog": [
+    {
+      "version": "1.2.0",
+      "date": "2027-01-01",
+      "notes": [
+        "Replaced card-grid validation with live IDE-style .ydk syntax highlighting in the editor (#main/#extra/!side in cyan, valid passcodes in green with card names, missing/invalid lines underlined in red).",
+        "Importing a .ydk file now loads its text directly into the editor box so you can review highlighting before clicking Save Plan."
+      ]
+    },
     {
       "version": "1.1.0",
       "date": "2027-01-01",

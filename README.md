@@ -8,7 +8,7 @@ A categorized collection of standalone mods for **YGO Rogue Duelist**, organized
 | :--- | :--- | :---: | :--- | :--- |
 | **Economy** | **Card Trader** | `1.2.0` | `dist/card-trader.zip` | Sell owned cards (individually or in bulk) in the shop for Coins equal to a configurable percentage (default **15%**) of their unmodified base shop cost. |
 | **Relics** | **Feline Indenture** | `2.0.0` | `dist/feline-indenture.zip` | After every Duel victory, gamble **50%** of your pre-duel Coins (rounded down) on a witty 3D coinflip when the next duel starts (**Heads = +50%**, **Tails = -50%**). |
-| **Utility** | **Deck Planner (YDK)** | `1.1.0` | `dist/deck-planner.zip` | TFT-style target decklist planner using standard `.ydk` files with IDE-style validation (red wavy underlines for missing cards & rule violations), shop highlights (`NEED N` / `★ N planned`), and Deck Builder integration. |
+| **Utility** | **Deck Planner (YDK)** | `1.2.0` | `dist/deck-planner.zip` | TFT-style target decklist planner using standard `.ydk` files with live syntax highlighting, file import to editor, Save Plan button, shop highlights (`NEED N` / `★ N planned`), and Deck Builder integration. |
 
 ## Installing
 
