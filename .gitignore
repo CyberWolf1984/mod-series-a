@@ -2,6 +2,9 @@
 *.md
 !README.md
 
+# Built mod packages (published via GitHub Releases)
+dist/
+
 # Caches & OS artifacts
 __pycache__/
 *.py[cod]
